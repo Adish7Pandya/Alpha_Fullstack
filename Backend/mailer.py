@@ -1,0 +1,56 @@
+import smtplib
+from email.message import EmailMessage
+
+import config
+from codes import MINUTES
+
+
+def send_mail(to, subject, body):
+    # the only function that talks to the SMTP server
+    msg = EmailMessage()
+    msg["From"] = config.MAIL_FROM
+    msg["To"] = to
+    msg["Subject"] = subject
+    msg.set_content(body)  # plain text; an HTML version can be added later
+
+    try:
+        with smtplib.SMTP(config.SMTP_HOST, config.SMTP_PORT, timeout=10) as smtp:
+            if config.SMTP_USER:  # a real provider needs TLS and a login
+                smtp.starttls()
+                smtp.login(config.SMTP_USER, config.SMTP_PASSWORD)
+            smtp.send_message(msg)
+    except OSError as error:  # includes every smtplib error
+        print(f"could not send mail to {to}: {error}", flush=True)
+
+
+# ---------- the three emails ----------
+def send_otp(email, code):
+    send_mail(
+        email,
+        f"{code} is your Snip verification code",
+        f"Your code: {code}\n\n"
+        f"It works once and expires in {MINUTES['otp']} minutes.\n"
+        "Didn't ask for it? Ignore this email.",
+    )
+
+
+def send_magic_link(email, token):
+    link = f"{config.API_URL}/auth/magic?token={token}"
+    send_mail(
+        email,
+        "Your Snip sign-in link",
+        f"Click to sign in:\n{link}\n\n"
+        f"It works once and expires in {MINUTES['magic']} minutes.\n"
+        "Didn't ask for it? Ignore this email.",
+    )
+
+
+def send_reset_link(email, token):
+    link = f"{config.FRONTEND_URL}/reset?token={token}"
+    send_mail(
+        email,
+        "Reset your Snip password",
+        f"Choose a new password here:\n{link}\n\n"
+        f"It works once and expires in {MINUTES['reset']} minutes.\n"
+        "Didn't ask for it? Ignore this email, your password stays the same.",
+    )

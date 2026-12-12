@@ -1,0 +1,160 @@
+from fastapi import (APIRouter, BackgroundTasks, Cookie, Depends,
+                     HTTPException, Response)
+from psycopg.errors import UniqueViolation
+
+import mailer
+from codes import check_otp, new_otp, new_token, save_code, use_token
+from database import pool
+from models import Email, Login, Otp, ResetPassword, Signup
+from sec import (check_password, current_user, hash_password, sha,
+                 start_session)
+
+router = APIRouter(prefix="/auth")
+PERSONAL = {"gmail.com", "yahoo.com", "outlook.com"}
+
+# mails are sent with `tasks` (after the reply goes out), so the reply is
+# equally fast whether the email exists or not, and nobody can tell
+
+
+# ---------- small helpers ----------
+def find_user(db, email):
+    return db.execute("SELECT * FROM users WHERE email = %s",
+                      (email.lower(),)).fetchone()
+
+
+def mark_verified(db, user_id):
+    # a correct OTP or link proves the email belongs to them
+    db.execute("UPDATE users SET email_verified_at = "
+               "COALESCE(email_verified_at, now()) WHERE id = %s", (user_id,))
+
+
+# ---------- signup ----------
+@router.post("/signup", status_code=201)
+def signup(body: Signup, tasks: BackgroundTasks):
+    email = body.email.lower()
+    domain = email.split("@")[-1]
+    if "@" not in email or domain in PERSONAL:
+        raise HTTPException(422, "use your company email")
+    password_hash = hash_password(body.password)
+    code = new_otp()
+
+    try:
+        with pool.connection() as db:  # all three are saved, or none
+            workspace = db.execute(
+                "INSERT INTO workspaces (name, domain) VALUES (%s, %s) RETURNING id",
+                (body.workspace_name, domain),
+            ).fetchone()
+            user = db.execute(
+                "INSERT INTO users (workspace_id, full_name, email, password_hash, role) "
+                "VALUES (%s, %s, %s, %s, 'admin') RETURNING id",
+                (workspace["id"], body.full_name, email, password_hash),
+            ).fetchone()
+            save_code(db, user["id"], "otp", code)
+    except UniqueViolation:
+        raise HTTPException(409, "email or domain already registered")
+
+    tasks.add_task(mailer.send_otp, email, code)
+    return {"message": "signed up, verify with the OTP"}
+
+
+# ---------- 1. password login ----------
+@router.post("/login")
+def login(body: Login, response: Response):
+    with pool.connection() as db:
+        user = find_user(db, body.email)
+    if not user or not check_password(body.password, user["password_hash"]):
+        raise HTTPException(401, "email or password is incorrect")
+    if not user["email_verified_at"]:
+        raise HTTPException(403, "verify your email first")
+    return start_session(response, user["id"])
+
+
+# ---------- 2. OTP login ----------
+@router.post("/otp/request")
+def otp_request(body: Email, tasks: BackgroundTasks):
+    code = new_otp()
+    with pool.connection() as db:
+        user = find_user(db, body.email)
+        saved = user and save_code(db, user["id"], "otp", code)
+    if saved:  # False when asked again within 60 seconds
+        tasks.add_task(mailer.send_otp, user["email"], code)
+    # same reply either way, so nobody learns which emails exist
+    return {"message": "if the email exists, a code was sent"}
+
+
+@router.post("/otp/verify")
+def otp_verify(body: Otp, response: Response):
+    with pool.connection() as db:
+        user_id = check_otp(db, body.email, body.code)
+        if user_id:
+            mark_verified(db, user_id)
+
+    # raised outside the block, so the wrong try stays counted
+    if not user_id:
+        raise HTTPException(400, "wrong or expired code")
+    return start_session(response, user_id)
+
+
+# ---------- 3. magic link login ----------
+@router.post("/magic/request")
+def magic_request(body: Email, tasks: BackgroundTasks):
+    token = new_token()
+    with pool.connection() as db:
+        user = find_user(db, body.email)
+        saved = user and save_code(db, user["id"], "magic", token)
+    if saved:
+        tasks.add_task(mailer.send_magic_link, user["email"], token)
+    return {"message": "if the email exists, a link was sent"}
+
+
+@router.get("/magic")
+def magic_login(token: str, response: Response):
+    with pool.connection() as db:
+        user_id = use_token(db, "magic", token)
+        if user_id:
+            mark_verified(db, user_id)
+    if not user_id:
+        raise HTTPException(400, "invalid or expired link")
+    return start_session(response, user_id)
+
+
+# ---------- forgot password (also a magic link) ----------
+@router.post("/password/forgot")
+def password_forgot(body: Email, tasks: BackgroundTasks):
+    token = new_token()
+    with pool.connection() as db:
+        user = find_user(db, body.email)
+        saved = user and save_code(db, user["id"], "reset", token)
+    if saved:
+        tasks.add_task(mailer.send_reset_link, user["email"], token)
+    return {"message": "if the email exists, a link was sent"}
+
+
+@router.post("/password/reset")
+def password_reset(body: ResetPassword):
+    password_hash = hash_password(body.new_password)
+    with pool.connection() as db:
+        user_id = use_token(db, "reset", body.token)
+        if user_id:
+            db.execute("UPDATE users SET password_hash = %s WHERE id = %s",
+                       (password_hash, user_id))
+            # log out every device, in case someone else was inside
+            db.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
+            mark_verified(db, user_id)
+    if not user_id:
+        raise HTTPException(400, "invalid or expired link")
+    return {"message": "password changed, log in again"}
+
+
+# ---------- who am I, logout ----------
+@router.get("/me")
+def me(user=Depends(current_user)):
+    return {"name": user["full_name"], "email": user["email"], "role": user["role"]}
+
+
+@router.post("/logout")
+def logout(response: Response, token: str = Cookie("")):
+    with pool.connection() as db:
+        db.execute("DELETE FROM sessions WHERE token_hash = %s", (sha(token),))
+    response.delete_cookie("token")
+    return {"message": "logged out"}
