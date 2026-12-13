@@ -12,7 +12,9 @@ SMTP_HOST = os.getenv("SMTP_HOST", "localhost")
 SMTP_PORT = int(os.getenv("SMTP_PORT", "1025"))
 SMTP_USER = os.getenv("SMTP_USER", "")  # empty = no login, fine for Mailpit
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
-MAIL_FROM = os.getenv("MAIL_FROM", "Snip <no-reply@snip.to>")
+MAIL_FROM = os.getenv(
+    "SMTP_FROM", os.getenv("MAIL_FROM", "Snip <no-reply@snip.to>")
+)
 
 # where the links inside the emails point
 API_URL = os.getenv("API_URL", "http://localhost:8000")          # magic login link

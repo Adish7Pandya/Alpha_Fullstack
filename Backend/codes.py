@@ -68,3 +68,4 @@ def use_token(db, purpose, token):
         (purpose, hash_code(token)),
     ).fetchone()
     return row["user_id"] if row else None
+
