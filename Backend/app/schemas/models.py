@@ -9,7 +9,7 @@ class Email(BaseModel):
 
 class Signup(Email):
     full_name: str
-    workspace_name: str
+    tenant_name: str
     password: str = Field(min_length=12, max_length=72)
 
 

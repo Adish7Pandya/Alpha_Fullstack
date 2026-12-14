@@ -2,15 +2,15 @@ from fastapi import (APIRouter, BackgroundTasks, Cookie, Depends,
                      HTTPException, Response)
 from psycopg.errors import UniqueViolation
 
-import mailer
-from codes import check_otp, new_otp, new_token, save_code, use_token
-from database import pool
-from models import Email, Login, Otp, ResetPassword, Signup
-from sec import (check_password, current_user, hash_password, sha,
-                 start_session)
+from app.core.database import pool
+from app.core.security import (check_password, current_user, hash_password, sha,
+                               start_session)
+from app.schemas.models import Email, Login, Otp, ResetPassword, Signup
+from app.services import mailer
+from app.services.codes import check_otp, new_otp, new_token, save_code, use_token
 
 router = APIRouter(prefix="/auth")
-PERSONAL = {"gmail.com", "yahoo.com", "outlook.com"}
+PERSONAL = {"yahoo.com", "outlook.com"}
 
 # mails are sent with `tasks` (after the reply goes out), so the reply is
 # equally fast whether the email exists or not, and nobody can tell
@@ -40,14 +40,14 @@ def signup(body: Signup, tasks: BackgroundTasks):
 
     try:
         with pool.connection() as db:  # all three are saved, or none
-            workspace = db.execute(
-                "INSERT INTO workspaces (name, domain) VALUES (%s, %s) RETURNING id",
-                (body.workspace_name, domain),
+            tenant = db.execute(
+                "INSERT INTO tenants (name, domain) VALUES (%s, %s) RETURNING id",
+                (body.tenant_name, domain),
             ).fetchone()
             user = db.execute(
-                "INSERT INTO users (workspace_id, full_name, email, password_hash, role) "
+                "INSERT INTO users (tenant_id, full_name, email, password_hash, role) "
                 "VALUES (%s, %s, %s, %s, 'admin') RETURNING id",
-                (workspace["id"], body.full_name, email, password_hash),
+                (tenant["id"], body.full_name, email, password_hash),
             ).fetchone()
             save_code(db, user["id"], "otp", code)
     except UniqueViolation:

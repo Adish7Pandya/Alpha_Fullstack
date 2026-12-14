@@ -33,12 +33,12 @@ function ForgotPage() {
         Reset your password
       </h1>
       <p className="mt-2 text-sm leading-6 text-slate-500">
-        Enter your work email. If the email exists, a reset link will be sent.
+        Enter your email. If the email exists, a reset link will be sent.
       </p>
       <form className="mt-6 space-y-4" onSubmit={submit}>
         <Field
           id="email"
-          label="Work email"
+          label="Email"
           type="email"
           autoComplete="email"
           value={email}

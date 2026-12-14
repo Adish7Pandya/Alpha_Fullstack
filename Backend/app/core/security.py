@@ -6,8 +6,8 @@ import bcrypt
 import jwt
 from fastapi import Cookie, HTTPException, Response
 
-from config import JWT_SECRET as SECRET  # signs the JWT
-from database import pool
+from app.core.config import JWT_SECRET as SECRET  # signs the JWT
+from app.core.database import pool
 
 MINUTES = 30
 

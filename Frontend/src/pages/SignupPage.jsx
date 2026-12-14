@@ -15,7 +15,7 @@ function SignupPage() {
   const [form, setForm] = useState({
     full_name: "",
     email: "",
-    workspace_name: "",
+    tenant_name: "",
     password: "",
   });
   const [acceptedTerms, setAcceptedTerms] = useState(false);
@@ -47,10 +47,10 @@ function SignupPage() {
   return (
     <AuthLayout>
       <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-        Create your workspace
+        Create your account
       </h1>
       <p className="mt-2 text-sm text-slate-500">
-        Start with your work email. We’ll send you a code to verify it.
+        Set up your company account. We’ll send you a code to verify your email.
       </p>
       <form className="mt-6 space-y-4" onSubmit={submit}>
         <Field
@@ -65,20 +65,20 @@ function SignupPage() {
         <Field
           id="email"
           name="email"
-          label="Work email"
+          label="Email"
           type="email"
           autoComplete="email"
-          helperText="Use your company email address."
+          helperText="Use an email address you can access."
           value={form.email}
           onChange={update}
           required
         />
         <Field
-          id="workspace_name"
-          name="workspace_name"
-          label="Workspace name"
+          id="tenant_name"
+          name="tenant_name"
+          label="Company name"
           autoComplete="organization"
-          value={form.workspace_name}
+          value={form.tenant_name}
           onChange={update}
           required
         />
@@ -111,10 +111,10 @@ function SignupPage() {
           type="submit"
           className="w-full"
           loading={loading}
-          loadingText="Creating workspace..."
+          loadingText="Creating account..."
           disabled={!acceptedTerms || !passwordIsValid}
         >
-          Create workspace
+          Create account
         </Button>
       </form>
       <p className="mt-5 text-center text-sm text-slate-600">

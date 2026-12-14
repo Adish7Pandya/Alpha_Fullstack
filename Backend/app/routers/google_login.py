@@ -11,8 +11,8 @@ import requests
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from sec import SECRET, start_session
-from database import pool
+from app.core.database import pool
+from app.core.security import SECRET, start_session
 
 router = APIRouter(prefix="/auth/google")
 

@@ -1,13 +1,20 @@
-CREATE TABLE workspaces (
+CREATE TABLE tenants (
   id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name       text NOT NULL,
   domain     text NOT NULL UNIQUE,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE TABLE workspaces (
+  id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id  uuid NOT NULL REFERENCES tenants ON DELETE CASCADE,
+  name       text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE users (
   id                   uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  workspace_id         uuid NOT NULL REFERENCES workspaces ON DELETE CASCADE,
+  tenant_id            uuid NOT NULL REFERENCES tenants ON DELETE CASCADE,
   full_name            text NOT NULL,
   email                text NOT NULL UNIQUE,
   password_hash        text NOT NULL,

@@ -2,7 +2,7 @@ import hashlib
 import hmac
 import secrets
 
-from config import JWT_SECRET
+from app.core.config import JWT_SECRET
 
 # one row per user per purpose: otp = 6 digits, magic = sign-in link, reset = password link
 MINUTES = {"otp": 10, "magic": 10, "reset": 30}

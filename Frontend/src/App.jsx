@@ -6,6 +6,7 @@ import MagicPage from "./pages/MagicPage.jsx";
 import ResetPage from "./pages/ResetPage.jsx";
 import SignupPage from "./pages/SignupPage.jsx";
 import VerifyPage from "./pages/VerifyPage.jsx";
+import { InviteAcceptPage, PublicErrorPage, PublicPreviewPage } from "./pages/PublicPages.jsx";
 
 function App() {
   return (
@@ -18,6 +19,10 @@ function App() {
         <Route path="/forgot" element={<ForgotPage />} />
         <Route path="/reset" element={<ResetPage />} />
         <Route path="/magic" element={<MagicPage />} />
+        <Route path="/invite/accept" element={<InviteAcceptPage />} />
+        <Route path="/preview/:code" element={<PublicPreviewPage />} />
+        <Route path="/link-not-found" element={<PublicErrorPage />} />
+        <Route path="/link-gone" element={<PublicErrorPage expired />} />
         <Route path="/home" element={<HomePage />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>

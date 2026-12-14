@@ -1,7 +1,7 @@
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
-from config import DATABASE_URL
+from app.core.config import DATABASE_URL
 
 # all requests share 10 connections; extra ones wait up to 3 seconds
 pool = ConnectionPool(

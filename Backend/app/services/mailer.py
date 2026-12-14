@@ -1,8 +1,8 @@
 import smtplib
 from email.message import EmailMessage
 
-import config
-from codes import MINUTES
+from app.core import config
+from app.services.codes import MINUTES
 
 
 def send_mail(to, subject, body):
@@ -35,7 +35,7 @@ def send_otp(email, code):
 
 
 def send_magic_link(email, token):
-    link = f"{config.API_URL}/auth/magic?token={token}"
+    link = f"{config.FRONTEND_URL}/magic?token={token}"
     send_mail(
         email,
         "Your Snip sign-in link",

@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 
-from auth import router
-from google_login import router as google_router
+from app.routers.auth import router
+from app.routers.google_login import router as google_router
 
 app = FastAPI()
 app.include_router(router)  # adds all the /auth routes
